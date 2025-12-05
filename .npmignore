@@ -1,0 +1,42 @@
+# Arquivos de exemplo e desenvolvimento
+*.html
+example-usage.html
+city-polygon-map.html
+
+# Arquivos do sistema
+.DS_Store
+Thumbs.db
+
+# Arquivos de editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Arquivos de controle de versão
+.git/
+.gitignore
+
+# Arquivos de teste (se houver)
+test/
+tests/
+*.test.js
+*.spec.js
+
+# Arquivos de build
+dist/
+build/
+*.min.js
+*.min.js.map
+
+# Documentação de desenvolvimento
+docs/
+*.md
+!README.md
+
+# Configurações locais
+.env
+.env.local
+.npmrc
+

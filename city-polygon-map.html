@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa de Polígonos de Cidades</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 15px;
+        }
+
+        .search-container {
+            display: flex;
+            gap: 10px;
+            max-width: 600px;
+        }
+
+        .search-input {
+            flex: 1;
+            padding: 12px 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .search-button {
+            padding: 12px 25px;
+            background: white;
+            color: #667eea;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .search-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .search-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        #map {
+            flex: 1;
+            width: 100%;
+        }
+
+        .info-panel {
+            position: absolute;
+            top: 100px;
+            right: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            max-width: 300px;
+            z-index: 1000;
+            display: none;
+        }
+
+        .info-panel.active {
+            display: block;
+        }
+
+        .info-panel h3 {
+            margin-bottom: 10px;
+            color: #667eea;
+            font-size: 18px;
+        }
+
+        .info-panel p {
+            margin: 5px 0;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .info-panel .label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 20px 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 2000;
+            display: none;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error-message {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #ff4757;
+            color: white;
+            padding: 15px 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 2000;
+            display: none;
+            animation: slideDown 0.3s ease;
+        }
+
+        .error-message.active {
+            display: block;
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateX(-50%) translateY(-20px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(-50%) translateY(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🗺️ Visualizador de Polígonos de Cidades</h1>
+        <div class="search-container">
+            <input 
+                type="text" 
+                class="search-input" 
+                id="cityInput" 
+                placeholder="Digite o nome da cidade (ex: São Paulo, Rio de Janeiro, Curitiba)"
+                onkeypress="if(event.key === 'Enter') searchCity()"
+            >
+            <button class="search-button" id="searchButton" onclick="searchCity()">
+                Buscar
+            </button>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <div class="info-panel" id="infoPanel">
+        <h3 id="cityName">-</h3>
+        <p><span class="label">Tipo:</span> <span id="cityType">-</span></p>
+        <p><span class="label">País:</span> <span id="cityCountry">-</span></p>
+        <p><span class="label">Área aprox.:</span> <span id="cityArea">-</span></p>
+    </div>
+
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <p>Buscando cidade...</p>
+    </div>
+
+    <div class="error-message" id="errorMessage"></div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        let map;
+        let currentPolygon = null;
+
+        // Inicializa o mapa
+        function initMap() {
+            map = L.map('map').setView([-15.7801, -47.9292], 4); // Centro do Brasil
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
+        }
+
+        // Busca a cidade
+        async function searchCity() {
+            const cityInput = document.getElementById('cityInput');
+            const cityName = cityInput.value.trim();
+
+            if (!cityName) {
+                showError('Por favor, digite o nome de uma cidade');
+                return;
+            }
+
+            showLoading(true);
+            hideError();
+            hideInfoPanel();
+
+            try {
+                // Busca a cidade usando Nominatim
+                const searchUrl = `https://nominatim.openstreetmap.org/search?` +
+                    `q=${encodeURIComponent(cityName)}` +
+                    `&format=json` +
+                    `&polygon_geojson=1` +
+                    `&addressdetails=1` +
+                    `&limit=1`;
+
+                const response = await fetch(searchUrl, {
+                    headers: {
+                        'User-Agent': 'CityPolygonViewer/1.0'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!data || data.length === 0) {
+                    showError('Cidade não encontrada. Tente outro nome.');
+                    showLoading(false);
+                    return;
+                }
+
+                const city = data[0];
+
+                // Remove polígono anterior se existir
+                if (currentPolygon) {
+                    map.removeLayer(currentPolygon);
+                }
+
+                // Verifica se tem dados de polígono
+                if (!city.geojson) {
+                    showError('Dados de polígono não disponíveis para esta cidade');
+                    showLoading(false);
+                    return;
+                }
+
+                // Prepara o GeoJSON para usar apenas o polígono principal
+                let geoJsonData = city.geojson;
+                
+                // Se for MultiPolygon ou GeometryCollection, pega apenas o primeiro
+                if (geoJsonData.type === 'MultiPolygon' && geoJsonData.coordinates.length > 0) {
+                    geoJsonData = {
+                        type: 'Polygon',
+                        coordinates: geoJsonData.coordinates[0]
+                    };
+                } else if (geoJsonData.type === 'GeometryCollection' && geoJsonData.geometries.length > 0) {
+                    geoJsonData = geoJsonData.geometries[0];
+                    if (geoJsonData.type === 'MultiPolygon' && geoJsonData.coordinates.length > 0) {
+                        geoJsonData = {
+                            type: 'Polygon',
+                            coordinates: geoJsonData.coordinates[0]
+                        };
+                    }
+                }
+
+                // Cria o polígono no mapa
+                currentPolygon = L.geoJSON(geoJsonData, {
+                    style: {
+                        color: '#667eea',
+                        weight: 3,
+                        opacity: 0.8,
+                        fillColor: '#764ba2',
+                        fillOpacity: 0.3
+                    }
+                }).addTo(map);
+
+                // Ajusta o zoom para o polígono
+                map.fitBounds(currentPolygon.getBounds(), {
+                    padding: [50, 50]
+                });
+
+                // Adiciona popup
+                const popupContent = `
+                    <b>${city.display_name}</b><br>
+                    <small>Tipo: ${city.type || 'N/A'}</small>
+                `;
+                currentPolygon.bindPopup(popupContent).openPopup();
+
+                // Atualiza painel de informações
+                updateInfoPanel(city);
+
+                showLoading(false);
+
+            } catch (error) {
+                console.error('Erro ao buscar cidade:', error);
+                showError('Erro ao buscar dados da cidade. Tente novamente.');
+                showLoading(false);
+            }
+        }
+
+        // Atualiza o painel de informações
+        function updateInfoPanel(city) {
+            document.getElementById('cityName').textContent = city.name || city.display_name.split(',')[0];
+            document.getElementById('cityType').textContent = city.type || 'N/A';
+            document.getElementById('cityCountry').textContent = city.address?.country || 'N/A';
+            
+            // Calcula área aproximada se possível
+            if (currentPolygon) {
+                const bounds = currentPolygon.getBounds();
+                const area = calculateApproximateArea(bounds);
+                document.getElementById('cityArea').textContent = area;
+            } else {
+                document.getElementById('cityArea').textContent = 'N/A';
+            }
+
+            document.getElementById('infoPanel').classList.add('active');
+        }
+
+        // Calcula área aproximada
+        function calculateApproximateArea(bounds) {
+            const ne = bounds.getNorthEast();
+            const sw = bounds.getSouthWest();
+            
+            const width = map.distance([ne.lat, ne.lng], [ne.lat, sw.lng]);
+            const height = map.distance([ne.lat, ne.lng], [sw.lat, ne.lng]);
+            
+            const area = (width * height) / 1000000; // em km²
+            return area.toFixed(2) + ' km²';
+        }
+
+        // Funções auxiliares de UI
+        function showLoading(show) {
+            const loading = document.getElementById('loading');
+            const button = document.getElementById('searchButton');
+            
+            if (show) {
+                loading.classList.add('active');
+                button.disabled = true;
+            } else {
+                loading.classList.remove('active');
+                button.disabled = false;
+            }
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.classList.add('active');
+            
+            setTimeout(() => {
+                hideError();
+            }, 5000);
+        }
+
+        function hideError() {
+            document.getElementById('errorMessage').classList.remove('active');
+        }
+
+        function hideInfoPanel() {
+            document.getElementById('infoPanel').classList.remove('active');
+        }
+
+        // Inicializa quando a página carregar
+        window.onload = function() {
+            initMap();
+        };
+    </script>
+</body>
+</html>

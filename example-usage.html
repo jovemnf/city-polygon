@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exemplo - CityPolygonLib</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 15px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .search-input {
+            flex: 1;
+            min-width: 200px;
+            padding: 12px 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: white;
+        }
+
+        .btn-primary {
+            background: white;
+            color: #667eea;
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.2);
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        #map {
+            flex: 1;
+        }
+
+        .info-box {
+            position: absolute;
+            top: 110px;
+            right: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            max-width: 300px;
+            z-index: 1000;
+            display: none;
+        }
+
+        .info-box.active {
+            display: block;
+        }
+
+        .info-box h3 {
+            margin-bottom: 10px;
+            color: #667eea;
+        }
+
+        .info-box p {
+            margin: 5px 0;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .info-box strong {
+            color: #333;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #333;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            z-index: 2000;
+            display: none;
+            animation: slideIn 0.3s ease;
+        }
+
+        .toast.active {
+            display: block;
+        }
+
+        .toast.error {
+            background: #ff4757;
+        }
+
+        .toast.success {
+            background: #2ed573;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🗺️ CityPolygonLib - Exemplo de Uso</h1>
+        <div class="controls">
+            <input 
+                type="text" 
+                class="search-input" 
+                id="cityInput" 
+                placeholder="Digite uma cidade (ex: São Paulo, Curitiba, Paris)"
+                onkeypress="if(event.key === 'Enter') loadCity()"
+            >
+            <button class="btn btn-primary" onclick="loadCity()">Buscar</button>
+            <button class="btn btn-secondary" onclick="clearMap()">Limpar</button>
+            <button class="btn btn-secondary" onclick="showInfo()">Info</button>
+            <button class="btn btn-secondary" onclick="changeStyle()">Mudar Cor</button>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <div class="info-box" id="infoBox">
+        <h3>Informações da Cidade</h3>
+        <div id="infoContent"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Nossa biblioteca -->
+    <script src="city-polygon-lib.js"></script>
+    
+    <script>
+        let map;
+        let cityLib;
+
+        // Inicializa o mapa e a biblioteca
+        function initMap() {
+            // Cria o mapa Leaflet
+            map = L.map('map').setView([-15.7801, -47.9292], 4);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
+
+            // Inicializa a biblioteca CityPolygonLib
+            cityLib = new CityPolygonLib(map, {
+                style: {
+                    color: '#667eea',
+                    weight: 3,
+                    opacity: 0.8,
+                    fillColor: '#764ba2',
+                    fillOpacity: 0.3
+                },
+                autoZoom: true,
+                showPopup: true,
+                usePrimaryPolygonOnly: true
+            });
+
+            console.log('✅ CityPolygonLib inicializada');
+        }
+
+        // Carrega uma cidade
+        async function loadCity() {
+            const cityName = document.getElementById('cityInput').value.trim();
+            
+            if (!cityName) {
+                showToast('Digite o nome de uma cidade', 'error');
+                return;
+            }
+
+            try {
+                showToast('Buscando cidade...', 'info');
+                
+                // Usa o método conveniente loadCity
+                const result = await cityLib.loadCity(cityName);
+                
+                console.log('Cidade carregada:', result);
+                showToast(`Cidade "${result.cityData.name}" carregada!`, 'success');
+                
+            } catch (error) {
+                console.error('Erro:', error);
+                showToast(error.message, 'error');
+            }
+        }
+
+        // Limpa o mapa
+        function clearMap() {
+            cityLib.clear();
+            document.getElementById('infoBox').classList.remove('active');
+            showToast('Mapa limpo', 'info');
+        }
+
+        // Mostra informações da cidade
+        function showInfo() {
+            const info = cityLib.getCityInfo();
+            
+            if (!info) {
+                showToast('Nenhuma cidade carregada', 'error');
+                return;
+            }
+
+            const infoHtml = `
+                <p><strong>Nome:</strong> ${info.name}</p>
+                <p><strong>País:</strong> ${info.country || 'N/A'}</p>
+                <p><strong>Estado:</strong> ${info.state || 'N/A'}</p>
+                <p><strong>Tipo:</strong> ${info.type || 'N/A'}</p>
+                <p><strong>Área aprox.:</strong> ${info.area ? info.area.toFixed(2) + ' km²' : 'N/A'}</p>
+                <p><strong>Coordenadas:</strong> ${info.lat.toFixed(4)}, ${info.lon.toFixed(4)}</p>
+            `;
+
+            document.getElementById('infoContent').innerHTML = infoHtml;
+            document.getElementById('infoBox').classList.add('active');
+        }
+
+        // Muda o estilo do polígono
+        function changeStyle() {
+            const colors = [
+                { color: '#e74c3c', fillColor: '#c0392b' },
+                { color: '#3498db', fillColor: '#2980b9' },
+                { color: '#2ecc71', fillColor: '#27ae60' },
+                { color: '#f39c12', fillColor: '#e67e22' },
+                { color: '#9b59b6', fillColor: '#8e44ad' }
+            ];
+
+            const randomColor = colors[Math.floor(Math.random() * colors.length)];
+            
+            cityLib.updateStyle({
+                color: randomColor.color,
+                fillColor: randomColor.fillColor,
+                weight: 3,
+                opacity: 0.8,
+                fillOpacity: 0.3
+            });
+
+            showToast('Cor alterada!', 'success');
+        }
+
+        // Mostra mensagem toast
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type} active`;
+
+            setTimeout(() => {
+                toast.classList.remove('active');
+            }, 3000);
+        }
+
+        // Inicializa quando a página carregar
+        window.onload = function() {
+            initMap();
+        };
+
+        // ==== EXEMPLOS DE USO PROGRAMÁTICO ====
+        
+        // Exemplo 1: Buscar e adicionar cidade
+        async function exemplo1() {
+            const result = await cityLib.loadCity('São Paulo');
+            console.log('Cidade carregada:', result);
+        }
+
+        // Exemplo 2: Buscar apenas os dados sem adicionar ao mapa
+        async function exemplo2() {
+            const cityData = await cityLib.searchCity('Rio de Janeiro');
+            console.log('Dados da cidade:', cityData);
+        }
+
+        // Exemplo 3: Adicionar cidade com estilo customizado
+        async function exemplo3() {
+            const result = await cityLib.loadCity('Curitiba', {
+                styleOptions: {
+                    color: '#ff0000',
+                    fillColor: '#ff6666',
+                    weight: 5,
+                    fillOpacity: 0.5
+                }
+            });
+        }
+
+        // Exemplo 4: Obter informações da cidade atual
+        function exemplo4() {
+            const info = cityLib.getCityInfo();
+            console.log('Info:', info);
+        }
+
+        // Exemplo 5: Remover polígono
+        function exemplo5() {
+            cityLib.removePolygon();
+        }
+
+        // Exemplo 6: Buscar com opções customizadas
+        async function exemplo6() {
+            const cityData = await cityLib.searchCity('Paris', {
+                limit: 1,
+                countrycodes: 'fr' // Apenas França
+            });
+        }
+
+        console.log('💡 Exemplos disponíveis: exemplo1(), exemplo2(), exemplo3(), etc.');
+    </script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+{
+  "name": "city-polygon",
+  "version": "1.0.0",
+  "description": "Biblioteca JavaScript para buscar e exibir polígonos de cidades no Leaflet usando a API do OpenStreetMap (Nominatim)",
+  "main": "city-polygon-lib.js",
+  "files": [
+    "city-polygon-lib.js",
+    "city-polygon-lib.d.ts",
+    "README.md"
+  ],
+  "types": "city-polygon-lib.d.ts",
+  "scripts": {
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage"
+  },
+  "keywords": [
+    "leaflet",
+    "map",
+    "polygon",
+    "city",
+    "geojson",
+    "openstreetmap",
+    "nominatim",
+    "gis",
+    "geography",
+    "brasil"
+  ],
+  "author": "Wallace",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wallacesilva/city-polygon.git"
+  },
+  "bugs": {
+    "url": "https://github.com/wallacesilva/city-polygon/issues"
+  },
+  "homepage": "https://github.com/wallacesilva/city-polygon#readme",
+  "engines": {
+    "node": ">=12.0.0"
+  },
+  "peerDependencies": {
+    "leaflet": "^1.7.0"
+  },
+  "peerDependenciesMeta": {
+    "leaflet": {
+      "optional": false
+    }
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0",
+    "@types/leaflet": "^1.9.8"
+  }
+}
+
